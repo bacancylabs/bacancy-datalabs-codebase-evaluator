@@ -124,7 +124,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
 
-def serve(host: str = "127.0.0.1", port: int = 8800):
+def serve(host: str = "127.0.0.1", port: int = 8900):
     server = ThreadingHTTPServer((host, port), Handler)
     print(f"Bacancy DataLabs - Codebase Evaluator running on http://{host}:{port}")
     server.serve_forever()

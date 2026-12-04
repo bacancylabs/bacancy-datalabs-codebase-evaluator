@@ -84,6 +84,14 @@ def _analyze_one(platform, full_name: str, use_llm: bool, llm_provider: str, llm
         row.update(git_ops.commit_stats(repo_dir))
         loc = count_loc(repo_dir)
         row.update(loc)
+
+        try:
+            from .ai_code_detector import detect as detect_ai_code
+            row.update(detect_ai_code(repo_dir))
+        except Exception:
+            row["ai_code_pct"] = None
+            row["ai_tools_found"] = ""
+
         if languages:
             # API-reported breakdown takes precedence over the clone-derived one when available
             top_lang = max(languages, key=languages.get)

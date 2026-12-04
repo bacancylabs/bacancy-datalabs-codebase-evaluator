@@ -11,7 +11,7 @@ def main():
     parser = argparse.ArgumentParser(description="Bacancy DataLabs - Codebase Evaluator")
     parser.add_argument("--ui", action="store_true", help="Start the local browser UI")
     parser.add_argument("--host", default="127.0.0.1")
-    parser.add_argument("--port", type=int, default=8800)
+    parser.add_argument("--port", type=int, default=8900)
 
     parser.add_argument("--platform", choices=["github", "gitlab", "bitbucket"])
     parser.add_argument("--org", help="Org / group / workspace slug")

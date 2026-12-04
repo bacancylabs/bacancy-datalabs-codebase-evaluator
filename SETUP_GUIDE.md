@@ -9,7 +9,7 @@ There are two ways to run it. Pick whichever matches what you already have insta
 |---|---|---|
 | Best if | You already have Claude Code on your machine | You don't, or you'd rather click through a form in a browser |
 | Needs installing | Python 3 + git (usually already present on Mac/Linux) | Docker Desktop |
-| How you run it | Just ask Claude, in plain English, to run the evaluation | Open http://localhost:8800 and fill in a form |
+| How you run it | Just ask Claude, in plain English, to run the evaluation | Open http://localhost:8900 and fill in a form |
 
 ---
 
@@ -95,7 +95,7 @@ Wait until the terminal shows the container running (first run takes a minute or
 
 ### Step 5 - Open it in your browser
 
-Go to **http://localhost:8800**
+Go to **http://localhost:8900**
 
 ### Step 6 - Run an analysis
 
@@ -137,7 +137,7 @@ Only use a token for repositories you're authorized to evaluate.
 
 | Problem | Fix |
 |---|---|
-| Browser won't load localhost:8800 | Confirm Docker Desktop is running; try http://127.0.0.1:8800 instead |
+| Browser won't load localhost:8900 | Confirm Docker Desktop is running; try http://127.0.0.1:8900 instead |
 | "Missing '...' in tokens file" | Check the key name in `secrets/tokens` matches exactly what you typed in the UI |
 | No repositories listed | Double-check the token value and the org/group/workspace name |
 | `docker compose up` fails right away | Make sure Docker Desktop shows "Running" before retrying |

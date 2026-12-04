@@ -2,7 +2,7 @@ services:
   bacancy-datalabs-profiler:
     build: .
     ports:
-      - "${UI_PORT:-8800}:8800"
+      - "${UI_PORT:-8900}:8900"
     environment:
       DEFAULT_TOKENS_FILE: /app/secrets/tokens
       CLONE_TIMEOUT_SECONDS: ${CLONE_TIMEOUT_SECONDS:-600}

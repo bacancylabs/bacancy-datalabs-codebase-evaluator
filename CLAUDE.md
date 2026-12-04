@@ -1,6 +1,6 @@
 # Bacancy DataLabs - Codebase Evaluator
 
-This project is a read-only repository evaluator for GitHub / GitLab / Bitbucket Cloud. It clones each selected repo into a throwaway temp directory, computes metrics (commits, contributors, lines of code, merged PR count, language breakdown), deletes the clone, and writes a summary report. **No source code, diffs, or commit messages are ever written to the output** - only counts and short strings.
+This project is a read-only repository evaluator for GitHub / GitLab / Bitbucket Cloud. It clones each selected repo into a throwaway temp directory, computes metrics (commits, contributors, lines of code, merged PR count, language breakdown, and an AI-authored-code estimate from commit markers - `ai_code_pct`), deletes the clone, and writes a summary report. **No source code, diffs, or commit messages are ever written to the output** - only counts and short strings.
 
 If you (Claude) are being asked to "run an analysis", "evaluate these repos", "generate a codebase report", etc. in this directory, this is the tool to use. Everything below runs locally - there is no deployment, no server push, nothing leaves this machine except the read-only API calls to the platform the user already has a token for (and, only if explicitly requested, a bounded evidence packet to OpenAI for the optional AI classification step).
 
@@ -32,7 +32,7 @@ The script prints progress (`N/total - current repo`) and, when done, the path t
 ```bash
 ./run.sh ui
 ```
-Then open http://127.0.0.1:8800 - same underlying engine, just a form instead of CLI flags.
+Then open http://127.0.0.1:8900 - same underlying engine, just a form instead of CLI flags.
 
 ## After a run
 
@@ -46,6 +46,7 @@ Report back to the user:
 - `app/platforms/` - GitHub/GitLab/Bitbucket read-only API clients (GET-only, enforced in `app/http_client.py`)
 - `app/git_ops.py` - hardened temp clone + commit stats + guaranteed cleanup
 - `app/loc_counter.py` - per-language line counting
+- `app/ai_code_detector.py` - local, always-on AI-authored-code estimate from commit markers (`ai_code_pct`)
 - `app/llm_classifier.py` - optional, opt-in AI classification
 - `app/orchestrator.py` - ties it together, used by both `--ui` and CLI
 - `README.md` / `SETUP_GUIDE.md` - human-facing docs with full setup/troubleshooting detail

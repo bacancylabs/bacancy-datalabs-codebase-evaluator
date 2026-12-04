@@ -8,6 +8,7 @@ BASE_COLUMNS = [
     "default_branch", "measured_branch", "primary_language", "languages_breakdown",
     "loc_total", "total_commits", "contributors", "merged_prs", "has_tests",
     "license", "first_commit_date", "last_commit_date", "html_url",
+    "ai_code_pct", "ai_tools_found",
 ]
 LLM_COLUMNS = ["llm_provider", "llm_repo_type", "llm_industry_domain", "llm_description", "llm_ai_signals"]
 

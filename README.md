@@ -13,7 +13,7 @@ cp .env.example .env   # optional, only if you want to change the port
 docker compose up --build
 ```
 
-Open [http://localhost:8800](http://localhost:8800).
+Open [http://localhost:8900](http://localhost:8900).
 
 ## Token setup
 
@@ -33,9 +33,23 @@ You can also just paste a token directly into the UI's token field instead of us
 1. You supply a token and (for GitHub, optionally) an organisation / group / workspace.
 2. The tool lists repositories, then for each one:
    - pulls read-only metadata from the platform's API (visibility, default branch, language breakdown, merged PR/MR count)
-   - does a temporary `git clone` of the repo, computes commit/contributor counts and per-language line counts, then **deletes the clone**
+   - does a temporary `git clone` of the repo, computes commit/contributor counts and per-language line counts
+   - scans that same clone's commit history for AI-tool authorship markers (see [AI-authored code estimate](#ai-authored-code-estimate-ai_code_pct) below), then **deletes the clone**
    - optionally (off by default) sends a small bounded evidence packet - a README excerpt and a few short code snippets, never full files - to an LLM API to guess the repo's type/industry
 3. Writes `summary.csv`, `summary.xlsx`, one JSON metadata file per repo, an `endpoints_used.log` of every API call made, and a zip of the whole run to `outputs/raw-extracts/`.
+
+## AI-authored code estimate (`ai_code_pct`)
+
+Every run (no checkbox, no API key, fully local) adds two columns:
+
+| Column | Meaning |
+|---|---|
+| `ai_code_pct` | % of lines added across the repo's commit history that came from a commit explicitly tagged as AI-assisted |
+| `ai_tools_found` | which tools were detected, e.g. `Claude, GitHub Copilot` |
+
+**How it's computed:** many AI coding tools (Claude Code, GitHub Copilot, Cursor, Devin, etc.) stamp a visible marker on the commits they help produce - a `Co-Authored-By:` trailer, or a known bot identity as author/committer. The tool reads every commit already present in the clone, checks each one for such a marker, sums the lines added by marked commits, and divides by total lines added across all commits.
+
+**The honest limit:** this can only count code where the tool labelled itself. AI-assisted code committed without that label is invisible to it. So `ai_code_pct` is a **floor, not a ceiling** - the true figure can only be equal to or higher than what's reported, never lower. It's a precise, evidence-based number, just not a complete one. See `app/ai_code_detector.py` for the exact patterns matched.
 
 ## Endpoints used (all GET, read-only)
 
@@ -63,7 +77,7 @@ Every run's `endpoints_used.log` lists the exact calls made for that run, so it 
 
 ```bash
 cp tokens.example secrets/tokens   # then edit it with real values
-./run.sh ui                        # browser UI at http://127.0.0.1:8800
+./run.sh ui                        # browser UI at http://127.0.0.1:8900
 ```
 
 Headless CLI mode (no browser - prints progress and the output path directly; this is also the mode to use if you're asking a local Claude Code session to run an evaluation for you, see `CLAUDE.md`):
@@ -82,6 +96,7 @@ Headless CLI mode (no browser - prints progress and the output path directly; th
 | `app/platforms/` | GitHub / GitLab / Bitbucket read-only API clients |
 | `app/git_ops.py` | Hardened temp clone + commit/contributor stats + guaranteed cleanup |
 | `app/loc_counter.py` | Per-language line counting (no external binary dependency) |
+| `app/ai_code_detector.py` | Local, always-on AI-authored-code estimate from commit markers (`ai_code_pct`) |
 | `app/llm_classifier.py` | Optional, opt-in AI repo classification with bounded evidence |
 | `app/report.py` | `summary.csv` / `summary.xlsx` writers |
 | `app/orchestrator.py` | Ties discovery + per-repo analysis + report together; background job tracking for the UI |
