@@ -106,10 +106,15 @@ def _call_xai(system_prompt: str, user_content: str, api_key: str, model: str) -
 def _call_anthropic(system_prompt: str, user_content: str, api_key: str, model: str) -> str:
     from anthropic import Anthropic
     client = Anthropic(api_key=api_key)
+    # `temperature` is passed via extra_body rather than as a direct kwarg:
+    # some SDK releases have dropped/renamed top-level sampling kwargs between
+    # major versions, but extra_body always forwards straight into the request
+    # body regardless of what the installed SDK's typed surface models.
     message = client.messages.create(
-        model=model, max_tokens=600, temperature=0,
+        model=model, max_tokens=600,
         system=system_prompt,
         messages=[{"role": "user", "content": user_content}],
+        extra_body={"temperature": 0},
     )
     return "".join(getattr(block, "text", "") for block in message.content)
 
