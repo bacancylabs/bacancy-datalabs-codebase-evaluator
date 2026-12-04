@@ -9,7 +9,7 @@ BASE_COLUMNS = [
     "loc_total", "total_commits", "contributors", "merged_prs", "has_tests",
     "license", "first_commit_date", "last_commit_date", "html_url",
 ]
-LLM_COLUMNS = ["llm_repo_type", "llm_industry_domain", "llm_description", "llm_ai_signals"]
+LLM_COLUMNS = ["llm_provider", "llm_repo_type", "llm_industry_domain", "llm_description", "llm_ai_signals"]
 
 
 def write_csv(rows: list[dict], path: Path, include_llm: bool) -> None:

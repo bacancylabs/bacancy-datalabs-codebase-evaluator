@@ -6,10 +6,23 @@
 #   GitHub    - classic PAT, scopes: repo, read:org
 #   GitLab    - classic PAT, scopes: read_api AND read_repository, role Reporter+
 #   Bitbucket - Atlassian scoped API token (ATATT...) or a workspace/repo access token
-#   OpenAI    - only needed if you enable the optional AI classification step
+#
+# AI classification is optional and off by default. Pick ONE provider below
+# and only fill in that one key - the key name must match "<provider>_key"
+# where <provider> is whatever you pass as --llm-provider / select in the UI.
+# A bad/invalid key is checked BEFORE any repo is analysed and stops the run
+# immediately with a clear error, instead of only showing up after the fact.
+#   openai_key=sk-...       (OpenAI, starts with sk- or sk-proj-)
+#   xai_key=xai-...         (xAI / Grok)
+#   anthropic_key=sk-ant-... (Anthropic / Claude)
+#   gemini_key=...          (Google / Gemini, from Google AI Studio)
 
 github_token=ghp_your_github_token_here
 gitlab_token=glpat_your_gitlab_token_here
 bitbucket_token=ATATT_your_bitbucket_token_here
 bitbucket_email=you@bacancy.com
+
 openai_key=sk-your_openai_key_here
+xai_key=xai-your_xai_key_here
+anthropic_key=sk-ant-your_anthropic_key_here
+gemini_key=your_gemini_key_here

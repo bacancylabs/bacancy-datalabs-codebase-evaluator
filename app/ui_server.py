@@ -89,16 +89,20 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json({"repos": repos})
             elif parsed.path == "/api/run":
                 token = _resolve_token(body)
+                llm_provider = (body.get("llm_provider") or "openai").strip().lower()
                 llm_api_key = ""
                 if body.get("use_llm"):
                     llm_api_key = (body.get("llm_api_key") or "").strip()
                     if not llm_api_key:
                         tokens = read_tokens_file(DEFAULT_TOKENS_FILE)
-                        llm_api_key = tokens.get("openai_key", "")
+                        llm_api_key = tokens.get(f"{llm_provider}_key", "")
+                # start_job validates the AI key up front (before cloning anything)
+                # when use_llm is set - an invalid key raises here immediately.
                 job_id = orchestrator.start_job(
                     body["platform"], token, body.get("org") or "", body["repos"],
                     email=body.get("email"), host=body.get("host"),
-                    use_llm=bool(body.get("use_llm")), llm_api_key=llm_api_key,
+                    use_llm=bool(body.get("use_llm")), llm_provider=llm_provider,
+                    llm_api_key=llm_api_key, llm_model=(body.get("llm_model") or None),
                 )
                 self._send_json({"job_id": job_id})
             else:

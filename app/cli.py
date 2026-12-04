@@ -19,6 +19,8 @@ def main():
     parser.add_argument("--token-name", default=None)
     parser.add_argument("--tokens-file", default=str(DEFAULT_TOKENS_FILE))
     parser.add_argument("--llm", action="store_true")
+    parser.add_argument("--llm-provider", default="openai", choices=["openai", "xai", "anthropic", "gemini"])
+    parser.add_argument("--llm-model", default=None, help="Override the default model for the chosen provider")
     args = parser.parse_args()
 
     if args.ui:
@@ -39,10 +41,17 @@ def main():
     repo_names = args.repo or [r["full_name"] for r in orchestrator.discover_repos(platform, args.org)]
     print(f"Analysing {len(repo_names)} repositories...")
 
-    job_id = orchestrator.start_job(
-        args.platform, token, args.org or "", repo_names,
-        email=tokens.get("bitbucket_email"), use_llm=args.llm, llm_api_key=tokens.get("openai_key", ""),
-    )
+    try:
+        # Validates the AI key up front (before cloning anything) when --llm
+        # is set - an invalid key exits here immediately, not after the run.
+        job_id = orchestrator.start_job(
+            args.platform, token, args.org or "", repo_names,
+            email=tokens.get("bitbucket_email"), use_llm=args.llm,
+            llm_provider=args.llm_provider, llm_api_key=tokens.get(f"{args.llm_provider}_key", ""),
+            llm_model=args.llm_model,
+        )
+    except RuntimeError as exc:
+        sys.exit(f"Aborted before starting: {exc}")
     job = orchestrator.get_job(job_id)
     while job.snapshot()["state"] == "running":
         snap = job.snapshot()

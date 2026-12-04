@@ -57,7 +57,7 @@ def discover_repos(platform, org_or_workspace: str | None) -> list[dict]:
     raise ValueError("This platform requires an organisation/group/workspace")
 
 
-def _analyze_one(platform, full_name: str, use_llm: bool, llm_api_key: str) -> dict:
+def _analyze_one(platform, full_name: str, use_llm: bool, llm_provider: str, llm_api_key: str, llm_model: str | None) -> dict:
     row = {"platform": platform.name, "full_name": full_name, "status": "ok", "error": ""}
     repo_dir = None
     try:
@@ -94,7 +94,7 @@ def _analyze_one(platform, full_name: str, use_llm: bool, llm_api_key: str) -> d
         if use_llm and llm_api_key:
             try:
                 from .llm_classifier import classify
-                row.update(classify(repo_dir, row, llm_api_key))
+                row.update(classify(repo_dir, row, llm_provider, llm_api_key, model=llm_model))
             except Exception as exc:
                 row["llm_description"] = f"(classification skipped: {exc})"
     except TimeoutError as exc:
@@ -109,7 +109,8 @@ def _analyze_one(platform, full_name: str, use_llm: bool, llm_api_key: str) -> d
     return row
 
 
-def _run(job: Job, platform, org_or_workspace: str, repo_names: list[str], use_llm: bool, llm_api_key: str):
+def _run(job: Job, platform, org_or_workspace: str, repo_names: list[str],
+         use_llm: bool, llm_provider: str, llm_api_key: str, llm_model: str | None):
     try:
         http_client.reset_endpoint_log()
         run_id = time.strftime("%Y%m%d-%H%M%S")
@@ -121,7 +122,7 @@ def _run(job: Job, platform, org_or_workspace: str, repo_names: list[str], use_l
         for full_name in repo_names:
             with job.lock:
                 job.current_repo = full_name
-            row = _analyze_one(platform, full_name, use_llm, llm_api_key)
+            row = _analyze_one(platform, full_name, use_llm, llm_provider, llm_api_key, llm_model)
             row["org_or_workspace"] = org_or_workspace or ""
             with job.lock:
                 job.rows.append(row)
@@ -149,14 +150,23 @@ def _run(job: Job, platform, org_or_workspace: str, repo_names: list[str], use_l
 
 def start_job(platform_name: str, token: str, org_or_workspace: str, repo_names: list[str],
               email: str | None = None, host: str | None = None,
-              use_llm: bool = False, llm_api_key: str = "") -> str:
+              use_llm: bool = False, llm_provider: str = "openai", llm_api_key: str = "",
+              llm_model: str | None = None) -> str:
+    if use_llm and llm_api_key:
+        # Fail fast: validate the AI provider key BEFORE cloning a single repo,
+        # so a bad key is caught in seconds instead of after a full run.
+        from .llm_classifier import validate_provider
+        validate_provider(llm_provider, llm_api_key)
+
     platform = build_platform(platform_name, token, email=email, host=host)
     job_id = uuid.uuid4().hex
     job = Job(job_id, total=len(repo_names))
     with _JOBS_LOCK:
         JOBS[job_id] = job
     thread = threading.Thread(
-        target=_run, args=(job, platform, org_or_workspace, repo_names, use_llm, llm_api_key), daemon=True,
+        target=_run,
+        args=(job, platform, org_or_workspace, repo_names, use_llm, llm_provider, llm_api_key, llm_model),
+        daemon=True,
     )
     thread.start()
     return job_id

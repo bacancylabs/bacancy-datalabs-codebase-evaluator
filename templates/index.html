@@ -28,9 +28,9 @@
 <header class="brand">
   <img src="/logo.svg" alt="Bacancy">
   <div class="divider"></div>
-  <h1>DataLabs &mdash; Codebase Evaluator</h1>
+  <h1>DataLabs - Codebase Evaluator</h1>
 </header>
-<p class="muted">Read-only repository metadata extraction. No source code is written to the output &mdash; only counts, stats and summaries. Everything runs on your own machine.</p>
+<p class="muted">Read-only repository metadata extraction. No source code is written to the output - only counts, stats and summaries. Everything runs on your own machine.</p>
 
 <fieldset>
   <legend>1. Connect</legend>
@@ -64,9 +64,20 @@
 <fieldset>
   <legend>3. Optional AI classification</legend>
   <label><input type="checkbox" id="useLlm"> Send a small, bounded evidence excerpt (README + a few short code snippets) per repo to an LLM for a repo-type/industry guess. Off by default.</label>
-  <label id="llmKeyField" style="display:none">OpenAI API key <span class="muted">(leave blank to use openai_key from secrets/tokens)</span>
-    <input type="password" id="llmKey">
-  </label>
+  <div id="llmFields" style="display:none">
+    <label>Provider
+      <select id="llmProvider">
+        <option value="openai">OpenAI</option>
+        <option value="xai">xAI (Grok)</option>
+        <option value="anthropic">Anthropic (Claude)</option>
+        <option value="gemini">Google (Gemini)</option>
+      </select>
+    </label>
+    <label>API key <span class="muted" id="llmKeyHint">(leave blank to use openai_key from secrets/tokens)</span>
+      <input type="password" id="llmKey">
+    </label>
+    <p class="muted">The key is checked before any repository is analysed - an invalid key stops the run immediately instead of only showing up at the end.</p>
+  </div>
 </fieldset>
 
 <button id="runBtn" disabled>Run analysis</button>
@@ -80,7 +91,10 @@ platformEl.addEventListener('change', () => {
   emailField.style.display = platformEl.value === 'bitbucket' ? 'block' : 'none';
 });
 document.getElementById('useLlm').addEventListener('change', (e) => {
-  document.getElementById('llmKeyField').style.display = e.target.checked ? 'block' : 'none';
+  document.getElementById('llmFields').style.display = e.target.checked ? 'block' : 'none';
+});
+document.getElementById('llmProvider').addEventListener('change', (e) => {
+  document.getElementById('llmKeyHint').textContent = `(leave blank to use ${e.target.value}_key from secrets/tokens)`;
 });
 
 let currentRepos = [];
@@ -119,6 +133,7 @@ document.getElementById('runBtn').addEventListener('click', async () => {
   const body = Object.assign(connectBody(), {
     repos: selected,
     use_llm: document.getElementById('useLlm').checked,
+    llm_provider: document.getElementById('llmProvider').value,
     llm_api_key: document.getElementById('llmKey').value,
   });
   const resp = await fetch('/api/run', { method: 'POST', body: JSON.stringify(body) });
