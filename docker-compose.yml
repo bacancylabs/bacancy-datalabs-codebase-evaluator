@@ -1,0 +1,14 @@
+services:
+  bacancy-datalabs-profiler:
+    build: .
+    ports:
+      - "${UI_PORT:-8800}:8800"
+    environment:
+      DEFAULT_TOKENS_FILE: /app/secrets/tokens
+      CLONE_TIMEOUT_SECONDS: ${CLONE_TIMEOUT_SECONDS:-600}
+      LOC_MAX_FILE_BYTES: ${LOC_MAX_FILE_BYTES:-2000000}
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ./secrets:/app/secrets:ro
+      - ./outputs:/app/outputs
+    restart: unless-stopped

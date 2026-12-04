@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bacancy DataLabs - Codebase Evaluator</title>
+<link rel="icon" type="image/svg+xml" href="/logo.svg">
+<style>
+  body { font-family: -apple-system, Segoe UI, sans-serif; max-width: 820px; margin: 40px auto; color: #1a1a1a; }
+  header.brand { display: flex; align-items: center; gap: 14px; margin-bottom: 4px; }
+  header.brand img { height: 34px; }
+  header.brand .divider { width: 1px; height: 24px; background: #ddd; }
+  header.brand h1 { font-size: 16px; font-weight: 600; margin: 0; color: #333; }
+  .muted { color: #666; font-size: 13px; }
+  fieldset { border: 1px solid #ddd; border-radius: 8px; margin-bottom: 16px; padding: 14px 18px; }
+  legend { font-weight: 600; padding: 0 6px; }
+  label { display: block; margin-top: 10px; font-size: 13px; }
+  input[type=text], input[type=password], select { width: 100%; padding: 6px 8px; margin-top: 4px; box-sizing: border-box; }
+  button { margin-top: 14px; padding: 8px 16px; cursor: pointer; background: #f58220; border: none; border-radius: 6px; color: #fff; font-weight: 600; }
+  button:disabled { background: #e0a876; cursor: not-allowed; }
+  #repoList { max-height: 240px; overflow-y: auto; border: 1px solid #eee; padding: 8px; margin-top: 8px; }
+  #repoList label { margin: 2px 0; font-weight: normal; }
+  #progress { margin-top: 16px; font-size: 14px; }
+  #downloads a { margin-right: 12px; color: #f58220; }
+  .error { color: #b00020; }
+</style>
+</head>
+<body>
+<header class="brand">
+  <img src="/logo.svg" alt="Bacancy">
+  <div class="divider"></div>
+  <h1>DataLabs &mdash; Codebase Evaluator</h1>
+</header>
+<p class="muted">Read-only repository metadata extraction. No source code is written to the output &mdash; only counts, stats and summaries. Everything runs on your own machine.</p>
+
+<fieldset>
+  <legend>1. Connect</legend>
+  <label>Platform
+    <select id="platform">
+      <option value="github">GitHub</option>
+      <option value="gitlab">GitLab</option>
+      <option value="bitbucket">Bitbucket Cloud</option>
+    </select>
+  </label>
+  <label>Token <span class="muted">(pasted here, never saved to disk by this app)</span>
+    <input type="password" id="token" placeholder="Paste a read-only PAT, or leave blank and use a token key below">
+  </label>
+  <label>Token key name <span class="muted">(fallback: looked up in secrets/tokens)</span>
+    <input type="text" id="tokenName" placeholder="e.g. github_token">
+  </label>
+  <label id="emailField" style="display:none">Bitbucket account email <span class="muted">(only for Atlassian API tokens)</span>
+    <input type="text" id="email">
+  </label>
+  <label>Organisation / Group / Workspace <span class="muted">(leave blank for GitHub to load every repo your token can access)</span>
+    <input type="text" id="org">
+  </label>
+  <button id="loadBtn">Load repositories</button>
+</fieldset>
+
+<fieldset>
+  <legend>2. Choose repositories</legend>
+  <div id="repoList" class="muted">Load repositories first.</div>
+</fieldset>
+
+<fieldset>
+  <legend>3. Optional AI classification</legend>
+  <label><input type="checkbox" id="useLlm"> Send a small, bounded evidence excerpt (README + a few short code snippets) per repo to an LLM for a repo-type/industry guess. Off by default.</label>
+  <label id="llmKeyField" style="display:none">OpenAI API key <span class="muted">(leave blank to use openai_key from secrets/tokens)</span>
+    <input type="password" id="llmKey">
+  </label>
+</fieldset>
+
+<button id="runBtn" disabled>Run analysis</button>
+<div id="progress"></div>
+<div id="downloads"></div>
+
+<script>
+const platformEl = document.getElementById('platform');
+const emailField = document.getElementById('emailField');
+platformEl.addEventListener('change', () => {
+  emailField.style.display = platformEl.value === 'bitbucket' ? 'block' : 'none';
+});
+document.getElementById('useLlm').addEventListener('change', (e) => {
+  document.getElementById('llmKeyField').style.display = e.target.checked ? 'block' : 'none';
+});
+
+let currentRepos = [];
+
+function connectBody() {
+  return {
+    platform: platformEl.value,
+    token: document.getElementById('token').value,
+    token_name: document.getElementById('tokenName').value,
+    email: document.getElementById('email').value,
+    org: document.getElementById('org').value,
+  };
+}
+
+document.getElementById('loadBtn').addEventListener('click', async () => {
+  const list = document.getElementById('repoList');
+  list.textContent = 'Loading...';
+  try {
+    const resp = await fetch('/api/discover', { method: 'POST', body: JSON.stringify(connectBody()) });
+    const data = await resp.json();
+    if (data.error) { list.innerHTML = `<span class="error">${data.error}</span>`; return; }
+    currentRepos = data.repos;
+    if (!currentRepos.length) { list.textContent = 'No repositories found.'; return; }
+    list.innerHTML = currentRepos.map(r =>
+      `<label><input type="checkbox" class="repoChk" value="${r.full_name}" checked> ${r.full_name} ${r.private ? '(private)' : '(public)'}</label>`
+    ).join('');
+    document.getElementById('runBtn').disabled = false;
+  } catch (e) {
+    list.innerHTML = `<span class="error">${e}</span>`;
+  }
+});
+
+document.getElementById('runBtn').addEventListener('click', async () => {
+  const selected = Array.from(document.querySelectorAll('.repoChk:checked')).map(c => c.value);
+  if (!selected.length) { alert('Select at least one repository.'); return; }
+  const body = Object.assign(connectBody(), {
+    repos: selected,
+    use_llm: document.getElementById('useLlm').checked,
+    llm_api_key: document.getElementById('llmKey').value,
+  });
+  const resp = await fetch('/api/run', { method: 'POST', body: JSON.stringify(body) });
+  const data = await resp.json();
+  if (data.error) { document.getElementById('progress').innerHTML = `<span class="error">${data.error}</span>`; return; }
+  poll(data.job_id);
+});
+
+async function poll(jobId) {
+  const progress = document.getElementById('progress');
+  const resp = await fetch(`/api/status?job_id=${jobId}`);
+  const snap = await resp.json();
+  progress.textContent = `${snap.done}/${snap.total} analysed` + (snap.current_repo ? ` - current: ${snap.current_repo}` : '');
+  if (snap.state === 'running') {
+    setTimeout(() => poll(jobId), 1500);
+  } else if (snap.state === 'completed') {
+    progress.textContent += ' - completed.';
+    document.getElementById('downloads').innerHTML = `
+      <a href="/api/download?job_id=${jobId}&file=summary.csv">Download summary.csv</a>
+      <a href="/api/download?job_id=${jobId}&file=summary.xlsx">Download summary.xlsx</a>
+      <a href="/api/download?job_id=${jobId}&file=archive.zip">Download archive.zip</a>`;
+  } else {
+    progress.innerHTML += ` <span class="error">failed: ${snap.error}</span>`;
+  }
+}
+</script>
+</body>
+</html>
