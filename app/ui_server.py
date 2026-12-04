@@ -48,6 +48,8 @@ class Handler(BaseHTTPRequestHandler):
             self._serve_file(TEMPLATES_DIR / "index.html", "text/html")
         elif parsed.path == "/logo.svg":
             self._serve_file(TEMPLATES_DIR / "bacancy-logo.svg", "image/svg+xml")
+        elif parsed.path == "/favicon.ico" or parsed.path == "/favicon.svg":
+            self._serve_file(TEMPLATES_DIR / "bacancy-emblem.svg", "image/svg+xml")
         elif parsed.path == "/api/status":
             params = parse_qs(parsed.query)
             job = orchestrator.get_job((params.get("job_id") or [""])[0])
