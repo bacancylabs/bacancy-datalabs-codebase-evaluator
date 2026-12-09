@@ -31,12 +31,13 @@ You can also just paste a token directly into the UI's token field instead of us
 ## What it does
 
 1. You supply a token. For GitHub/GitLab, click **Load organisations** to list every org/group the token belongs to and pick one (or leave the field blank for GitHub to load every repo your token can access directly). Bitbucket has no account-wide discovery, so the workspace slug must be typed in.
-2. The tool lists repositories, then for each one:
+2. All repos load pre-checked. For accounts with 1000+ repos, a search box appears above the list (once more than 10 repos load) to filter by name while excluding a handful - it only hides rows from view, it never changes what's checked, so your selections survive searching for something else.
+3. The tool lists repositories, then for each one:
    - pulls read-only metadata from the platform's API (visibility, default branch, language breakdown, merged PR/MR count)
    - does a temporary `git clone` of the repo, computes commit/contributor counts and per-language line counts
    - scans that same clone's commit history for AI-tool authorship markers (see [AI-authored code estimate](#ai-authored-code-estimate-ai_code_pct) below), then **deletes the clone**
    - optionally (off by default) sends a small bounded evidence packet - a README excerpt and a few short code snippets, never full files - to an LLM API to guess the repo's type/industry
-3. Writes `summary.csv`, `summary.xlsx`, one JSON metadata file per repo, an `endpoints_used.log` of every API call made, and a zip of the whole run to `outputs/raw-extracts/`.
+4. Writes `summary.csv`, `summary.xlsx`, one JSON metadata file per repo, an `endpoints_used.log` of every API call made, and a zip of the whole run to `outputs/raw-extracts/`.
 
 ## AI-authored code estimate (`ai_code_pct`)
 
