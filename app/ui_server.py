@@ -80,7 +80,16 @@ class Handler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         try:
             body = self._read_json()
-            if parsed.path == "/api/discover":
+            if parsed.path == "/api/orgs":
+                token = _resolve_token(body)
+                platform = orchestrator.build_platform(
+                    body["platform"], token, email=body.get("email"), host=body.get("host"),
+                )
+                if not hasattr(platform, "list_orgs"):
+                    self._send_json({"error": "This platform has no organisation listing support"}, 400)
+                else:
+                    self._send_json({"orgs": platform.list_orgs()})
+            elif parsed.path == "/api/discover":
                 token = _resolve_token(body)
                 platform = orchestrator.build_platform(
                     body["platform"], token, email=body.get("email"), host=body.get("host"),

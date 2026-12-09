@@ -30,7 +30,7 @@ You can also just paste a token directly into the UI's token field instead of us
 
 ## What it does
 
-1. You supply a token and (for GitHub, optionally) an organisation / group / workspace.
+1. You supply a token. For GitHub/GitLab, click **Load organisations** to list every org/group the token belongs to and pick one (or leave the field blank for GitHub to load every repo your token can access directly). Bitbucket has no account-wide discovery, so the workspace slug must be typed in.
 2. The tool lists repositories, then for each one:
    - pulls read-only metadata from the platform's API (visibility, default branch, language breakdown, merged PR/MR count)
    - does a temporary `git clone` of the repo, computes commit/contributor counts and per-language line counts

@@ -17,6 +17,8 @@
   input[type=text], input[type=password], select { width: 100%; padding: 6px 8px; margin-top: 4px; box-sizing: border-box; }
   button { margin-top: 14px; padding: 8px 16px; cursor: pointer; background: #f58220; border: none; border-radius: 6px; color: #fff; font-weight: 600; }
   button:disabled { background: #e0a876; cursor: not-allowed; }
+  button.secondary { background: #fff; color: #f58220; border: 1px solid #f58220; margin-right: 8px; }
+  #orgListWrap { margin-top: 10px; }
   #repoList { max-height: 240px; overflow-y: auto; border: 1px solid #eee; padding: 8px; margin-top: 8px; }
   #repoList label { margin: 2px 0; font-weight: normal; }
   #progress { margin-top: 16px; font-size: 14px; }
@@ -51,8 +53,14 @@
     <input type="text" id="email">
   </label>
   <label>Organisation / Group / Workspace <span class="muted">(leave blank for GitHub to load every repo your token can access)</span>
-    <input type="text" id="org">
+    <input type="text" id="org" placeholder="Type one, or click Load organisations to pick from a list">
   </label>
+  <button type="button" id="loadOrgsBtn" class="secondary">Load organisations</button>
+  <div id="orgListWrap" style="display:none">
+    <label>Choose an organisation <span class="muted">(selecting one fills the field above)</span>
+      <select id="orgSelect"></select>
+    </label>
+  </div>
   <button id="loadBtn">Load repositories</button>
 </fieldset>
 
@@ -108,6 +116,30 @@ function connectBody() {
     org: document.getElementById('org').value,
   };
 }
+
+document.getElementById('loadOrgsBtn').addEventListener('click', async () => {
+  const wrap = document.getElementById('orgListWrap');
+  const select = document.getElementById('orgSelect');
+  wrap.style.display = 'block';
+  select.innerHTML = '<option>Loading...</option>';
+  try {
+    const resp = await fetch('/api/orgs', { method: 'POST', body: JSON.stringify(connectBody()) });
+    const data = await resp.json();
+    if (data.error) { select.innerHTML = `<option value="">${data.error}</option>`; return; }
+    if (!data.orgs.length) {
+      select.innerHTML = '<option value="">No organisations found for this token (it may only have access to individual repos)</option>';
+      return;
+    }
+    select.innerHTML = '<option value="">-- choose an organisation (' + data.orgs.length + ' found) --</option>'
+      + data.orgs.map(o => `<option value="${o}">${o}</option>`).join('');
+  } catch (e) {
+    select.innerHTML = `<option value="">${e}</option>`;
+  }
+});
+
+document.getElementById('orgSelect').addEventListener('change', (e) => {
+  if (e.target.value) document.getElementById('org').value = e.target.value;
+});
 
 document.getElementById('loadBtn').addEventListener('click', async () => {
   const list = document.getElementById('repoList');
