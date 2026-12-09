@@ -19,8 +19,11 @@
   button:disabled { background: #e0a876; cursor: not-allowed; }
   button.secondary { background: #fff; color: #f58220; border: 1px solid #f58220; margin-right: 8px; }
   #orgListWrap { margin-top: 10px; }
+  .repoListHeader { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .repoListHeader #repoSearch { width: 220px; margin-top: 0; }
   #repoList { max-height: 240px; overflow-y: auto; border: 1px solid #eee; padding: 8px; margin-top: 8px; }
   #repoList label { margin: 2px 0; font-weight: normal; }
+  #repoList label.hidden { display: none; }
   #progress { margin-top: 16px; font-size: 14px; }
   #downloads a { margin-right: 12px; color: #f58220; }
   .error { color: #b00020; }
@@ -66,6 +69,10 @@
 
 <fieldset>
   <legend>2. Choose repositories</legend>
+  <div class="repoListHeader">
+    <span id="repoCount" class="muted"></span>
+    <input type="text" id="repoSearch" placeholder="Search repos..." style="display:none">
+  </div>
   <div id="repoList" class="muted">Load repositories first.</div>
 </fieldset>
 
@@ -141,8 +148,34 @@ document.getElementById('orgSelect').addEventListener('change', (e) => {
   if (e.target.value) document.getElementById('org').value = e.target.value;
 });
 
+function updateRepoCount() {
+  const total = document.querySelectorAll('.repoChk').length;
+  const visible = document.querySelectorAll('#repoList label:not(.hidden)').length;
+  const checked = document.querySelectorAll('.repoChk:checked').length;
+  const search = document.getElementById('repoSearch');
+  document.getElementById('repoCount').textContent = search.value
+    ? `Showing ${visible} of ${total} (${checked} selected)`
+    : `${total} repositories (${checked} selected)`;
+}
+
+document.getElementById('repoSearch').addEventListener('input', (e) => {
+  const term = e.target.value.toLowerCase();
+  document.querySelectorAll('#repoList label').forEach(label => {
+    const matches = label.textContent.toLowerCase().includes(term);
+    label.classList.toggle('hidden', !matches);
+  });
+  updateRepoCount();
+});
+
+document.getElementById('repoList').addEventListener('change', (e) => {
+  if (e.target.classList.contains('repoChk')) updateRepoCount();
+});
+
 document.getElementById('loadBtn').addEventListener('click', async () => {
   const list = document.getElementById('repoList');
+  const search = document.getElementById('repoSearch');
+  search.style.display = 'none';
+  search.value = '';
   list.textContent = 'Loading...';
   try {
     const resp = await fetch('/api/discover', { method: 'POST', body: JSON.stringify(connectBody()) });
@@ -154,6 +187,8 @@ document.getElementById('loadBtn').addEventListener('click', async () => {
       `<label><input type="checkbox" class="repoChk" value="${r.full_name}" checked> ${r.full_name} ${r.private ? '(private)' : '(public)'}</label>`
     ).join('');
     document.getElementById('runBtn').disabled = false;
+    if (currentRepos.length > 10) search.style.display = 'block';
+    updateRepoCount();
   } catch (e) {
     list.innerHTML = `<span class="error">${e}</span>`;
   }
