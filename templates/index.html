@@ -43,6 +43,16 @@
   .checkbox-row input { margin-top: 3px; width: auto; }
   .checkbox-row .field-help { margin-top: 2px; }
 
+  .choice-group { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+  .choice-pill {
+    display: inline-flex; align-items: center; gap: 7px; margin: 0; padding: 8px 16px;
+    border: 1px solid var(--hair); border-radius: 999px; font-size: 13.5px; font-weight: 500;
+    cursor: pointer; background: #fff; color: #444;
+  }
+  .choice-pill input { margin: 0; width: auto; accent-color: var(--orange); }
+  .choice-pill:hover { border-color: #ccc; }
+  .choice-pill:has(input:checked) { border-color: var(--orange); background: #fff6ec; color: var(--orange); font-weight: 700; }
+
   #orgListWrap { margin-top: 10px; max-height: 180px; overflow-y: auto; border: 1px solid #eee; border-radius: 6px; padding: 8px 10px; }
   #orgListWrap label { display: block; font-size: 13.5px; font-weight: normal; margin: 3px 0; }
   #orgListWrap input { width: auto; margin-right: 6px; }
@@ -77,12 +87,12 @@
   <legend>1. Connect</legend>
 
   <div class="field">
-    <label class="field-label" for="platform">Platform</label>
-    <select id="platform">
-      <option value="github">GitHub</option>
-      <option value="gitlab">GitLab</option>
-      <option value="bitbucket">Bitbucket Cloud</option>
-    </select>
+    <label class="field-label">Platform</label>
+    <div class="choice-group" id="platformGroup">
+      <label class="choice-pill"><input type="radio" name="platform" value="github" checked> GitHub</label>
+      <label class="choice-pill"><input type="radio" name="platform" value="gitlab"> GitLab</label>
+      <label class="choice-pill"><input type="radio" name="platform" value="bitbucket"> Bitbucket Cloud</label>
+    </div>
   </div>
 
   <div class="field">
@@ -134,13 +144,13 @@
   </label>
   <div id="llmFields" class="highlight-box" style="display:none">
     <div class="field" style="margin-top:0">
-      <label class="field-label" for="llmProvider">Provider</label>
-      <select id="llmProvider">
-        <option value="openai">OpenAI</option>
-        <option value="xai">xAI (Grok)</option>
-        <option value="anthropic">Anthropic (Claude)</option>
-        <option value="gemini">Google (Gemini)</option>
-      </select>
+      <label class="field-label">Provider</label>
+      <div class="choice-group" id="llmProviderGroup">
+        <label class="choice-pill"><input type="radio" name="llmProvider" value="openai" checked> OpenAI</label>
+        <label class="choice-pill"><input type="radio" name="llmProvider" value="xai"> xAI (Grok)</label>
+        <label class="choice-pill"><input type="radio" name="llmProvider" value="anthropic"> Anthropic (Claude)</label>
+        <label class="choice-pill"><input type="radio" name="llmProvider" value="gemini"> Google (Gemini)</label>
+      </div>
     </div>
     <div class="field">
       <label class="field-label" for="llmKey">API key</label>
@@ -160,16 +170,18 @@
 </div>
 
 <script>
-const platformEl = document.getElementById('platform');
+function getPlatform() { return document.querySelector('input[name="platform"]:checked').value; }
+function getLlmProvider() { return document.querySelector('input[name="llmProvider"]:checked').value; }
+
 const emailField = document.getElementById('emailField');
-platformEl.addEventListener('change', () => {
-  emailField.style.display = platformEl.value === 'bitbucket' ? 'block' : 'none';
+document.getElementById('platformGroup').addEventListener('change', () => {
+  emailField.style.display = getPlatform() === 'bitbucket' ? 'block' : 'none';
 });
 document.getElementById('useLlm').addEventListener('change', (e) => {
   document.getElementById('llmFields').style.display = e.target.checked ? 'block' : 'none';
 });
-document.getElementById('llmProvider').addEventListener('change', (e) => {
-  document.getElementById('llmKeyHint').textContent = `Leave blank to use ${e.target.value}_key from secrets/tokens.`;
+document.getElementById('llmProviderGroup').addEventListener('change', () => {
+  document.getElementById('llmKeyHint').textContent = `Leave blank to use ${getLlmProvider()}_key from secrets/tokens.`;
 });
 
 let currentRepos = [];
@@ -183,7 +195,7 @@ function selectedOrgs() {
 
 function connectBody() {
   return {
-    platform: platformEl.value,
+    platform: getPlatform(),
     token: document.getElementById('token').value,
     token_name: document.getElementById('tokenName').value,
     email: document.getElementById('email').value,
@@ -271,7 +283,7 @@ document.getElementById('runBtn').addEventListener('click', async () => {
   const body = Object.assign(connectBody(), {
     repos: selected,
     use_llm: document.getElementById('useLlm').checked,
-    llm_provider: document.getElementById('llmProvider').value,
+    llm_provider: getLlmProvider(),
     llm_api_key: document.getElementById('llmKey').value,
   });
   document.getElementById('progress').textContent = 'Starting...';
