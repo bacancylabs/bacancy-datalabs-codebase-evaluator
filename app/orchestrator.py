@@ -49,9 +49,23 @@ def build_platform(platform_name: str, token: str, email: str | None = None, hos
     return cls(token)
 
 
-def discover_repos(platform, org_or_workspace: str | None) -> list[dict]:
-    if org_or_workspace:
-        return platform.list_repos(org_or_workspace)
+def discover_repos(platform, orgs: str | list[str] | None) -> list[dict]:
+    """`orgs` may be a single org/group/workspace, a list of several (results
+    are merged and de-duplicated by full_name), or empty/None to fall back to
+    every repo the token can access directly (GitHub only)."""
+    if isinstance(orgs, str):
+        orgs = [orgs] if orgs.strip() else []
+    org_list = [o.strip() for o in (orgs or []) if o and o.strip()]
+
+    if org_list:
+        seen: set[str] = set()
+        items: list[dict] = []
+        for org in org_list:
+            for repo in platform.list_repos(org):
+                if repo["full_name"] not in seen:
+                    seen.add(repo["full_name"])
+                    items.append(repo)
+        return items
     if hasattr(platform, "list_accessible_repos"):
         return platform.list_accessible_repos()
     raise ValueError("This platform requires an organisation/group/workspace")
@@ -117,7 +131,7 @@ def _analyze_one(platform, full_name: str, use_llm: bool, llm_provider: str, llm
     return row
 
 
-def _run(job: Job, platform, org_or_workspace: str, repo_names: list[str],
+def _run(job: Job, platform, repo_names: list[str],
          use_llm: bool, llm_provider: str, llm_api_key: str, llm_model: str | None):
     try:
         http_client.reset_endpoint_log()
@@ -131,7 +145,9 @@ def _run(job: Job, platform, org_or_workspace: str, repo_names: list[str],
             with job.lock:
                 job.current_repo = full_name
             row = _analyze_one(platform, full_name, use_llm, llm_provider, llm_api_key, llm_model)
-            row["org_or_workspace"] = org_or_workspace or ""
+            # Derived per-repo (not a single job-wide value) so a run spanning
+            # multiple orgs/groups still labels each repo with its own owner.
+            row["org_or_workspace"] = full_name.rsplit("/", 1)[0] if "/" in full_name else ""
             with job.lock:
                 job.rows.append(row)
                 job.done += 1
@@ -156,7 +172,7 @@ def _run(job: Job, platform, org_or_workspace: str, repo_names: list[str],
             job.error = git_ops.redact(str(exc), [getattr(platform, "token", "")])
 
 
-def start_job(platform_name: str, token: str, org_or_workspace: str, repo_names: list[str],
+def start_job(platform_name: str, token: str, repo_names: list[str],
               email: str | None = None, host: str | None = None,
               use_llm: bool = False, llm_provider: str = "openai", llm_api_key: str = "",
               llm_model: str | None = None) -> str:
@@ -173,7 +189,7 @@ def start_job(platform_name: str, token: str, org_or_workspace: str, repo_names:
         JOBS[job_id] = job
     thread = threading.Thread(
         target=_run,
-        args=(job, platform, org_or_workspace, repo_names, use_llm, llm_provider, llm_api_key, llm_model),
+        args=(job, platform, repo_names, use_llm, llm_provider, llm_api_key, llm_model),
         daemon=True,
     )
     thread.start()

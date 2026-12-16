@@ -14,7 +14,7 @@ def main():
     parser.add_argument("--port", type=int, default=8900)
 
     parser.add_argument("--platform", choices=["github", "gitlab", "bitbucket"])
-    parser.add_argument("--org", help="Org / group / workspace slug")
+    parser.add_argument("--org", action="append", default=[], help="Org / group / workspace slug, repeatable for multiple orgs")
     parser.add_argument("--repo", action="append", default=[], help="owner/repo, repeatable")
     parser.add_argument("--token-name", default=None)
     parser.add_argument("--tokens-file", default=str(DEFAULT_TOKENS_FILE))
@@ -45,7 +45,7 @@ def main():
         # Validates the AI key up front (before cloning anything) when --llm
         # is set - an invalid key exits here immediately, not after the run.
         job_id = orchestrator.start_job(
-            args.platform, token, args.org or "", repo_names,
+            args.platform, token, repo_names,
             email=tokens.get("bitbucket_email"), use_llm=args.llm,
             llm_provider=args.llm_provider, llm_api_key=tokens.get(f"{args.llm_provider}_key", ""),
             llm_model=args.llm_model,

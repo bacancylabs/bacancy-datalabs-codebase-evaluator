@@ -94,7 +94,8 @@ class Handler(BaseHTTPRequestHandler):
                 platform = orchestrator.build_platform(
                     body["platform"], token, email=body.get("email"), host=body.get("host"),
                 )
-                repos = orchestrator.discover_repos(platform, body.get("org") or None)
+                orgs = body.get("orgs") if body.get("orgs") is not None else body.get("org")
+                repos = orchestrator.discover_repos(platform, orgs)
                 self._send_json({"repos": repos})
             elif parsed.path == "/api/run":
                 token = _resolve_token(body)
@@ -108,7 +109,7 @@ class Handler(BaseHTTPRequestHandler):
                 # start_job validates the AI key up front (before cloning anything)
                 # when use_llm is set - an invalid key raises here immediately.
                 job_id = orchestrator.start_job(
-                    body["platform"], token, body.get("org") or "", body["repos"],
+                    body["platform"], token, body["repos"],
                     email=body.get("email"), host=body.get("host"),
                     use_llm=bool(body.get("use_llm")), llm_provider=llm_provider,
                     llm_api_key=llm_api_key, llm_model=(body.get("llm_model") or None),
