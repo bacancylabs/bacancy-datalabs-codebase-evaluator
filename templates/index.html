@@ -60,6 +60,8 @@
   .repoListHeader { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 4px; }
   .repoListHeader #repoSearch { width: 220px; margin-top: 0; }
   #repoCount { font-size: 12.5px; color: #888; font-family: "SF Mono", Menlo, Consolas, monospace; }
+  #repoBulkActions { margin-top: 8px; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+  #repoBulkActions button { margin-top: 0; padding: 5px 12px; font-size: 12.5px; }
   #repoList { max-height: 260px; overflow-y: auto; border: 1px solid #eee; border-radius: 6px; padding: 10px; margin-top: 8px; }
   #repoList label { display: block; font-size: 13.5px; font-weight: normal; margin: 3px 0; }
   #repoList label.hidden { display: none; }
@@ -130,6 +132,11 @@
   <div class="repoListHeader">
     <span id="repoCount" class="muted">Load repositories first.</span>
     <input type="text" id="repoSearch" placeholder="Search repos..." style="display:none">
+  </div>
+  <div id="repoBulkActions" style="display:none">
+    <button type="button" id="selectAllBtn" class="secondary">Select all shown</button>
+    <button type="button" id="deselectAllBtn" class="secondary">Deselect all shown</button>
+    <span class="field-help">Acts only on repos currently visible - narrow with the search box above to select/deselect just a subset.</span>
   </div>
   <div id="repoList" class="muted"></div>
 </fieldset>
@@ -245,10 +252,27 @@ document.getElementById('repoList').addEventListener('change', (e) => {
   if (e.target.classList.contains('repoChk')) updateRepoCount();
 });
 
+document.getElementById('selectAllBtn').addEventListener('click', () => {
+  document.querySelectorAll('#repoList label:not(.hidden) .repoChk').forEach(c => c.checked = true);
+  updateRepoCount();
+});
+document.getElementById('deselectAllBtn').addEventListener('click', () => {
+  document.querySelectorAll('#repoList label:not(.hidden) .repoChk').forEach(c => c.checked = false);
+  updateRepoCount();
+});
+
 document.getElementById('loadBtn').addEventListener('click', async () => {
   const list = document.getElementById('repoList');
   const search = document.getElementById('repoSearch');
-  search.style.display = 'none';
+  const bulk = document.getElementById('repoBulkActions');
+
+  // Remember which repos were manually checked/unchecked before this (re)load,
+  // so clicking "Load repositories" again (e.g. after changing org) doesn't
+  // silently throw away prior manual selections - only brand-new repos
+  // default to checked.
+  const priorChecked = new Map();
+  document.querySelectorAll('.repoChk').forEach(c => priorChecked.set(c.value, c.checked));
+
   search.value = '';
   list.textContent = '';
   document.getElementById('repoCount').textContent = 'Loading...';
@@ -258,19 +282,26 @@ document.getElementById('loadBtn').addEventListener('click', async () => {
     if (data.error) {
       list.innerHTML = `<span class="error">${data.error}</span>`;
       document.getElementById('repoCount').textContent = '';
+      search.style.display = 'none';
+      bulk.style.display = 'none';
       return;
     }
     currentRepos = data.repos;
     if (!currentRepos.length) {
       list.textContent = 'No repositories found.';
       document.getElementById('repoCount').textContent = '';
+      search.style.display = 'none';
+      bulk.style.display = 'none';
       return;
     }
-    list.innerHTML = currentRepos.map(r =>
-      `<label><input type="checkbox" class="repoChk" value="${r.full_name}" checked> ${r.full_name} ${r.private ? '(private)' : '(public)'}</label>`
-    ).join('');
+    list.innerHTML = currentRepos.map(r => {
+      const checked = priorChecked.has(r.full_name) ? priorChecked.get(r.full_name) : true;
+      return `<label><input type="checkbox" class="repoChk" value="${r.full_name}" ${checked ? 'checked' : ''}> ${r.full_name} ${r.private ? '(private)' : '(public)'}</label>`;
+    }).join('');
     document.getElementById('runBtn').disabled = false;
+    bulk.style.display = 'flex';
     if (currentRepos.length > 10) search.style.display = 'block';
+    else search.style.display = 'none';
     updateRepoCount();
   } catch (e) {
     list.innerHTML = `<span class="error">${e}</span>`;
